@@ -508,7 +508,10 @@ class TrainingLoop:
                 causal = torch.ones(
                     seq_len, seq_len, device=device, dtype=torch.bool
                 ).tril()
-                valid_keys = batch["attention_mask"].to(device).bool().unsqueeze(1)
+                # Build the bool mask on CPU before copying to the device;
+                # casting a freshly copied Neuron tensor performs a host read
+                # that returns placeholder data in torch-neuronx eager mode.
+                valid_keys = batch["attention_mask"].bool().unsqueeze(1).to(device)
                 forward_kwargs["attention_mask"] = (same_doc & causal & valid_keys).unsqueeze(1)
             forward_kwargs["position_ids"] = batch["position_ids"].to(device)
         elif decision == SKIP_SEQLEN:
